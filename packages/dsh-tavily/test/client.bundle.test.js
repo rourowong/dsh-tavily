@@ -56,6 +56,7 @@ test('the serialized factory mounts from the artifact alone', async () => {
     },
   })
   assert.equal(registered.length, 1)
-  assert.equal(registered[0].options.key, '@moguiyu/dsh-tavily')
+  assert.equal(registered[0].options.key, '@rourowong/dsh-tavily')
+  assert.equal(registered[0].options.id, id)
   assert.equal(typeof registered[0].component({ view: 'summary' }), 'string')
 })

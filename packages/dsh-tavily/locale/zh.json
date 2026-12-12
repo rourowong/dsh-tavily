@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Tavily 搜索（DSH 0.3）",
+    "description": "在对话中指定用 Tavily 搜索、提取网页、查看站点链接、抓取页面或调研。沿用已有密钥；宿主所有者可点「+ Add key」添加，再点「Save key」保存。打开配置卡会向 Tavily 查询用量，工具会将请求发送至 Tavily 并可能消耗额度，调研通常比搜索贵得多。请只启用一个 Tavily 版本。停用后保留密钥和设置，不影响内置 web_search。"
+  }
+}

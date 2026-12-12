@@ -1,5 +1,5 @@
 /**
- * Routes half of `@moguiyu/dsh-tavily`: key and usage management on the
+ * Routes half of `@rourowong/dsh-tavily`: key and usage management on the
  * harness webServer (`/api/tavily-usage`, `/api/tavily-manager`). The
  * built-in `web_search` tool is never replaced — no web search provider is
  * registered and `web.searchProvider` is never touched.
@@ -8,10 +8,10 @@
  * (see `tools.js`). Key management is not a capability gate — it only edits
  * the credentials the tools read.
  */
-import { readFileSync, writeFileSync } from 'node:fs'
+import { writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { resolveDshHome } from '@deepseek-ai/dsh-home-paths'
-import { STRATEGIES, accountFingerprint, clampAccountCap, groupAccounts, isValidStrategy, maskValue, parseKeyList, orderKeys, readJsonFile } from './lib.js'
+import { accountFingerprint, clampAccountCap, collectStoredKeys, groupAccounts, isValidStrategy, maskValue, parseKeyList, orderKeys, readJsonFile } from './lib.js'
 
 /**
  * Tavily allows only **10 `/usage` requests per 10 minutes** per key, so the
@@ -128,57 +128,12 @@ async function fetchUsageFor(key) {
   return details.usage !== null ? details.usage : details.planUsage
 }
 
-/** Resolve one credential ref to its string value, or `null` when absent. */
-async function resolveRef(credentials, ref) {
-  try {
-    const hit = await credentials.resolve(ref)
-    return hit !== undefined && hit !== null && typeof hit.value === 'string' ? hit.value : null
-  } catch {
-    return null
-  }
-}
-
 /**
  * Whether a ref can be written here. The launching environment's variables are
  * inherited READ-ONLY: `set`/`unset` throw for them (`describe().writable === false`).
- * Assume writable when the service cannot say.
  */
 async function refWritable(credentials, ref) {
-  try {
-    const info = await credentials.describe(ref)
-    return info === undefined || info === null || info.writable !== false
-  } catch {
-    return true
-  }
-}
-
-/**
- * The managed key list, and where it came from.
- *
- * `TAVILY_API_KEYS` is AUTHORITATIVE. `TAVILY_API_KEY` — the derived primary — is
- * read only as a fallback, for a deployment that sets nothing else. The two used to
- * be unioned, and that was a bug with two faces: an environment-supplied
- * `TAVILY_API_KEY` re-added its key on every read, so that key could never be deleted
- * from the card; and every write then tried to re-sync the primary, which the
- * launching environment owns, so the write threw AFTER the list had already changed.
- */
-async function collectStoredKeys(credentials) {
-  const fromList = parseKeyList(await resolveRef(credentials, 'TAVILY_API_KEYS') ?? '')
-  if (fromList.length > 0) return { values: dedupe([...fromList]), source: 'list' }
-  const fromPrimary = parseKeyList(await resolveRef(credentials, 'TAVILY_API_KEY') ?? '')
-  return { values: dedupe([...fromPrimary]), source: fromPrimary.length > 0 ? 'primary' : 'list' }
-}
-
-function dedupe(values) {
-  const out = []
-  const seen = new Set()
-  for (const key of values) {
-    if (!seen.has(key)) {
-      seen.add(key)
-      out.push(key)
-    }
-  }
-  return out
+  return (await credentials.describe(ref)).writable === true
 }
 
 /**
@@ -279,7 +234,7 @@ export function installBackend(ctx) {
     // `set` after the list has already been written.
     const keysWritable = credentials === undefined ? true : await refWritable(credentials, 'TAVILY_API_KEYS')
     const primaryWritable = credentials === undefined ? true : await refWritable(credentials, 'TAVILY_API_KEY')
-    const removable = source === 'list' ? keysWritable : primaryWritable
+    const removable = keysWritable && (source === 'list' || primaryWritable)
     return {
       keys: display.map((entry) => ({
         masked: entry.masked,
@@ -302,7 +257,10 @@ export function installBackend(ctx) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
     path: '/api/tavily-usage',
-    handler: async (_req, res) => {
+    auth: 'required',
+    handler: async (req, res, peer) => {
+      if (peer?.principal?.kind !== 'owner') return send(res, 403, { ok: false, error: 'Host owner required' })
+      if (req.method !== 'GET') return send(res, 405, { ok: false, error: 'method not allowed' })
       if (credentials === undefined) return send(res, 500, { ok: false, error: 'credentials service unavailable' })
       try {
         const { values: keys } = await collectStoredKeys(credentials)
@@ -373,7 +331,9 @@ export function installBackend(ctx) {
   ctx.effect(() => ctx.webServer.register({
     kind: 'exact',
     path: '/api/tavily-manager',
-    handler: async (req, res) => {
+    auth: 'required',
+    handler: async (req, res, peer) => {
+      if (peer?.principal?.kind !== 'owner') return send(res, 403, { ok: false, error: 'Host owner required' })
       if (credentials === undefined) return send(res, 500, { ok: false, error: 'credentials service unavailable' })
       try {
         const url = new URL(req.url || '/', 'http://x')
@@ -415,7 +375,9 @@ export function installBackend(ctx) {
           const canWritePrimary = await refWritable(credentials, 'TAVILY_API_KEY')
           const READONLY_LIST = 'TAVILY_API_KEYS is supplied read-only by the launching environment, so the key list cannot be changed here. Unset it in the shell you start dsh from, or manage keys in ~/.dsh/.credentials.yaml.'
           const READONLY_PRIMARY = 'That key comes from TAVILY_API_KEY, which the launching environment supplies read-only. Unset it in the shell you start dsh from.'
-          if (!canWriteList && (addValues.length > 0 || removeMasked.length > 0)) {
+          const reorder = values.length > 1 && (strategy === 'low-usage-first' || strategy === 'high-usage-first')
+          const changeKeys = addValues.length > 0 || removeMasked.length > 0 || reorder
+          if (!canWriteList && changeKeys) {
             return send(res, 409, { ok: false, error: READONLY_LIST })
           }
           if (!canWritePrimary && source === 'primary' && removeMasked.length > 0) {
@@ -424,18 +386,19 @@ export function installBackend(ctx) {
           // Emptying the list while an inherited primary still carries a key would
           // read straight back as that key, so refuse rather than appear to undo itself.
           if (values.length === 0 && !canWritePrimary) {
-            const inherited = parseKeyList(await resolveRef(credentials, 'TAVILY_API_KEY') ?? '')
+            const inherited = parseKeyList((await credentials.resolve('TAVILY_API_KEY'))?.value)
             if (inherited.length > 0) return send(res, 409, { ok: false, error: READONLY_PRIMARY })
           }
 
-          if (values.length === 0) {
+          // Changing the account cap or round-robin mode needs no key writes.
+          if (changeKeys && values.length === 0) {
             await credentials.unset('TAVILY_API_KEYS')
             await syncPrimary(credentials, null)
-          } else {
+          } else if (changeKeys) {
             // Only the usage-ordered strategies need Tavily's counters, and
             // `/usage` allows just 10 requests per 10 minutes: never spend one
             // on a strategy that keeps the list order anyway.
-            if (strategy === 'low-usage-first' || strategy === 'high-usage-first') {
+            if (reorder) {
               const usageRows = await Promise.all(values.map(async (value) => ({ value, usage: await fetchUsageFor(value) })))
               const usageOf = (value) => {
                 const row = usageRows.find((r) => r.value === value)
@@ -463,7 +426,7 @@ export function installBackend(ctx) {
           }
           writeState(MANAGER_STATE, nextState)
 
-          return send(res, 200, { ok: true, ...(await buildManagerPayload(values, source)) })
+          return send(res, 200, { ok: true, ...(await buildManagerPayload(values, changeKeys ? 'list' : source)) })
         }
         return send(res, 405, { ok: false, error: 'method not allowed' })
       } catch (error) {

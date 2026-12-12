@@ -1,5 +1,5 @@
 /**
- * `@moguiyu/dsh-tavily` — the combined plugin, and now the only package.
+ * `@rourowong/dsh-tavily` — DSH 0.3 fork of @moguiyu/dsh-tavily 0.3.9.
  *
  * Both halves live here, so there is no cross-package contract left to skew:
  *
@@ -29,16 +29,12 @@
 import { installTavilyTool } from './tools.js'
 import { installBackend } from './backend.js'
 
-export const name = 'dsh-tavily'
+export const name = 'dsh-tavily-rourowong'
 
-export const inject = ['tools', 'webServer', 'credentials', 'systemPrompt']
+export const inject = ['tools', 'webServer', 'credentials']
 
 export function apply(ctx) {
-  const disposeTools = installTavilyTool(ctx)
+  // The host owns the lifetime of tools.register(), including its guidance.
+  installTavilyTool(ctx)
   installBackend(ctx)
-
-  // The fiber owns the teardown: unloading the row — including the Plugins
-  // page's runtime unload on 0.1.6-alpha.2 — unregisters every tool and
-  // prompt section this row added.
-  ctx.effect(() => () => { disposeTools() })
 }

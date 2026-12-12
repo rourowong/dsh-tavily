@@ -1,5 +1,5 @@
 /**
- * Pure helpers for the Tavily backend (exported for tests).
+ * Shared helpers for the Tavily routes and tools.
  */
 import { readFileSync } from 'node:fs'
 
@@ -153,6 +153,15 @@ export function parseKeyList(value) {
     }
   }
   return out
+}
+
+// The list wins. Unioning an inherited primary back into it would resurrect
+// deleted keys. A storage error is not absence: do not overwrite a failed read.
+export async function collectStoredKeys(credentials) {
+  const list = parseKeyList((await credentials.resolve('TAVILY_API_KEYS'))?.value)
+  if (list.length) return { values: list, source: 'list' }
+  const primary = parseKeyList((await credentials.resolve('TAVILY_API_KEY'))?.value)
+  return { values: primary, source: primary.length ? 'primary' : 'list' }
 }
 
 /**

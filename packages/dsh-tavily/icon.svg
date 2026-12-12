@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36" fill="none">
+  <defs>
+    <linearGradient id="tavily-dsh03-compass" gradientUnits="userSpaceOnUse" x1="8" y1="8" x2="27" y2="28">
+      <stop stop-color="#2AC3AE"/><stop offset="1" stop-color="#4679EA"/>
+    </linearGradient>
+  </defs>
+  <circle cx="18" cy="18" r="9.75" stroke="url(#tavily-dsh03-compass)" stroke-width="2.75"/>
+  <path fill="#4679EA" d="M23.4 12.6 20 20l-4-4z"/>
+  <path fill="#2AC3AE" d="M12.6 23.4 16 16l4 4z"/>
+</svg>

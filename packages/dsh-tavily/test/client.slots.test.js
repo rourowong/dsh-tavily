@@ -46,7 +46,7 @@ test('the card registers into the Plugins page bundle-config slot, keyed by bund
   assert.equal(registered.length, 1)
   const { options } = registered[0]
   assert.equal(options.name, 'plugins.bundle.config')
-  assert.equal(options.key, '@moguiyu/dsh-tavily', 'keyed by the bundle package name')
+  assert.equal(options.key, '@rourowong/dsh-tavily', 'keyed by the bundle package name')
 })
 
 test('the retired settings slot is not injected', () => {

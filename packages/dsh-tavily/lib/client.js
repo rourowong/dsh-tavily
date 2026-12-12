@@ -1,5 +1,5 @@
 window.__ModuleLoader__.load({
-  id: "@moguiyu/dsh-tavily",
+  id: "@rourowong/dsh-tavily",
   factory: function factory(require) {
   const react = require('react')
 
@@ -241,7 +241,7 @@ window.__ModuleLoader__.load({
         try {
           const response = await fetch('/api/tavily-manager', { cache: 'no-store' })
           const data = await response.json()
-          if (data.ok) { setServer(data); setStrategy(data.strategy) } else { setLoadError(data.error || 'Failed to load keys') }
+          if (data.ok) { setLoadError(null); setServer(data); setStrategy(data.strategy) } else { setLoadError(data.error || 'Failed to load keys') }
         } catch (error) {
           setLoadError(String(error && error.message ? error.message : error))
         }
@@ -483,6 +483,11 @@ window.__ModuleLoader__.load({
       if (!groupChoices.includes(group)) groupChoices.push(group)
     }
 
+    if (loadError !== null) {
+      return react.createElement('p', { role: 'alert', style: { color: 'var(--dsw-alias-state-error-primary)' } }, String(loadError))
+    }
+    if (server === null) return react.createElement('p', { role: 'status' }, 'Loading Tavily settings…')
+
     // The Plugins page draws the title, the icon, and the crumb — the
     // `plugins.bundle.config` contract puts the form alone in the entry — so
     // this renders no card chrome, no second heading, and no collapse.
@@ -492,11 +497,14 @@ window.__ModuleLoader__.load({
               react.createElement('p', { style: { margin: 0, fontSize: 13, color: 'var(--dsw-alias-label-tertiary)' } },
                 'All keys are listed below; the green dot marks the first (primary) key. The tavily_search tool uses all keys according to the strategy. Built-in web_search is unaffected.'
               ),
-              server !== null && server.writable !== undefined && server.writable.keys === false &&
+              !server.writable.keys &&
                 react.createElement('p', { style: { margin: 0, fontSize: 12, color: 'var(--dsw-alias-label-tertiary)' } },
                   'Read-only: these keys come from the environment that launched dsh, so this card cannot change them. Unset TAVILY_API_KEYS / TAVILY_API_KEY in that shell and restart dsh to manage keys here.'
                 ),
-              loadError !== null && react.createElement('p', { style: { margin: 0, fontSize: 12, color: 'var(--dsw-alias-state-error-primary)' } }, String(loadError)),
+              server.writable.keys && server.source === 'primary' && !server.writable.primary &&
+                react.createElement('p', { style: { margin: 0, fontSize: 12, color: 'var(--dsw-alias-label-tertiary)' } },
+                  'TAVILY_API_KEY is read-only because it comes from the launch environment. You can add keys below, but change this key in that environment.'
+                ),
               react.createElement('table', { style: { width: '100%', borderCollapse: 'collapse', fontSize: 13 } },
                 react.createElement('thead', null,
                   react.createElement('tr', null,
@@ -511,7 +519,9 @@ window.__ModuleLoader__.load({
                   (server !== null ? server.keys : []).map((key, index) => {
                     const masked = key.masked
                     const isRemoved = removing[masked] === true
-                    const isReplacing = replacing[masked] === true
+                    const readOnly = key.removable === false
+                    const readOnlyHint = 'Read-only: change this key in the launch environment and restart DSH.'
+                    const isReplacing = !readOnly && replacing[masked] === true
                     const isRevealed = typeof revealed[masked] === 'string'
                     // Fresh counters win; until they arrive the last stored row is
                     // shown so the cell reads as "updating", never as "empty".
@@ -591,18 +601,18 @@ window.__ModuleLoader__.load({
                             )
                           : react.createElement('span', { style: { display: 'inline-flex', gap: 2 } },
                               !isRemoved && react.createElement(IconButton, { icon: isRevealed ? 'eyeOff' : 'eye', title: isRevealed ? 'Hide key' : 'Show key', onClick: () => toggleReveal(masked), disabled: busy }),
-                              !isRemoved && react.createElement(IconButton, { icon: 'pencil', title: 'Edit', onClick: () => startReplace(masked), disabled: busy }),
+                              !isRemoved && react.createElement(IconButton, { icon: 'pencil', title: readOnly ? readOnlyHint : 'Edit', onClick: () => startReplace(masked), disabled: busy || readOnly }),
                               react.createElement(IconButton, {
                                 icon: isRemoved ? 'restore' : (confirm[masked] === true ? 'check' : 'trash'),
                                 // A key the launching environment supplies is read-only, so the
                                 // server would refuse. Say so on the control instead.
-                                title: key.removable === false
-                                  ? 'Read-only: this key comes from the environment that launched dsh. Unset it there and restart dsh to change it here.'
+                                title: readOnly
+                                  ? readOnlyHint
                                   : (isRemoved ? 'Restore' : (confirm[masked] === true ? 'Click again to confirm' : 'Delete')),
                                 danger: !isRemoved,
                                 className: isRemoved ? 'dts-icon-btn' : 'dts-icon-btn dts-icon-btn-danger',
                                 onClick: () => isRemoved ? restore(masked) : markRemoved(masked),
-                                disabled: busy || (key.removable === false && !isRemoved)
+                                disabled: busy || (readOnly && !isRemoved)
                               })
                             )
                       )
@@ -632,7 +642,7 @@ window.__ModuleLoader__.load({
                 )
               ),
               react.createElement('div', { style: { display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' } },
-                react.createElement('button', { type: 'button', style: btn, onClick: () => setAdds((current) => [...current, { id: 'add-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7), value: '' }]), disabled: busy }, '+ Add key'),
+                react.createElement('button', { type: 'button', style: btn, onClick: () => setAdds((current) => [...current, { id: 'add-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7), value: '' }]), disabled: busy || !server.writable.keys }, '+ Add key'),
               ),
               react.createElement('div', { style: { display: 'flex', flexDirection: 'column', gap: 6 } },
                 react.createElement('div', { style: { display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' } },
@@ -678,17 +688,11 @@ window.__ModuleLoader__.load({
   }
 
   function apply(ctx) {
-    // ONE slot. 0.1.6-alpha.2 moved plugin configuration to the sidebar
-    // Plugins page and retired `settings.plugin.item`. This package no longer
-    // registers a settings namespace, so the retired keyed slot has no key it
-    // could claim. On rc.7 through 0.1.6-alpha.1 the tools and routes work but
-    // this card has no host — see `docs/agents/plugin-design.md`.
+    // Only this bundle should display the card, not the installed upstream copy.
     ctx.slots.inject('plugins.bundle.config', () => ctx.slots.register({
       name: 'plugins.bundle.config',
-      // Keyed by the bundle's package name. The Plugins page renders this on
-      // the @moguiyu/dsh-tavily bundle page, between its description and rows.
-      key: '@moguiyu/dsh-tavily',
-      id: '@moguiyu/dsh-tavily'
+      key: '@rourowong/dsh-tavily',
+      id: '@rourowong/dsh-tavily'
     }, TavilyCard))
   }
 

@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Tavily search (DSH 0.3)",
+    "description": "Search the web, extract pages, map or crawl sites, and request research reports. Existing Tavily keys are reused. The host owner can select + Add key, then Save key. This page checks usage with Tavily. Tools send your requests to Tavily and may consume credits; research can cost much more than search. Enable only one Tavily bundle. Disabling it keeps your keys and settings and leaves web_search unchanged."
+  }
+}

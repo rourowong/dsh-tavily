@@ -1,110 +1,58 @@
-# dsh-tavily
+# Tavily 搜索 · DeepSeek Harness 0.3 适配版
 
-[English](README.md) | 简体中文
+[English](README.md) · 简体中文 · [更新记录](CHANGELOG.md) · [上游项目](https://github.com/moguiyu/dsh-tavily)
 
-[![awesome · DSH plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com/p/moguiyu/dsh-tavily--packages-dsh-tavily/) [![推荐 dshfind](https://img.shields.io/badge/%E6%8E%A8%E8%8D%90-dshfind-ffd700?labelColor=555555)](https://dshfind.com/zh/plugins/moguiyu/dsh-tavily?ref=badge)
+在 DeepSeek Harness（DSH）对话中搜索网页、提取正文、抓取站点，或生成带引用的调研报告。插件新增六个 Tavily 工具，**不替换内置的 `web_search`**。既可使用单个密钥，也支持多密钥轮换、故障切换和按账号限制并发。
 
-为 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness)（DSH）提供 Tavily 网页搜索：**多 API Key**、**轮换与故障转移**、**实时用量环**、**`extract` / `map` / `crawl` 直连工具**、**`research` 综合调研报告**，以及 **Plugins（插件）页面**上的 Key 管理卡片。
+这是 [rourowong](https://github.com/rourowong/dsh-tavily) 基于 [moguiyu/dsh-tavily v0.3.9](https://github.com/moguiyu/dsh-tavily/tree/v0.3.9) 维护的社区分支。请使用 **`compat/dsh-0.3`**，不要直接下载 `main`。预发布版本为 `0.3.9-dsh03.1`，声明的宿主范围是 <!-- compat:lines -->`^0.3.0-rc.1`<!-- /compat:lines -->，目前只在 **DSH Web 0.3.0-rc.1** 上做过兼容性验证，无需版本豁免。旧版宿主请优先使用上游版本。
 
-内置的 `web_search` 工具**永不被替换**：Tavily 是原生搜索的*补充*，而不是替代。本插件不注册任何网页搜索 provider，也不会改写 `web.searchProvider`。
+## 安装与首次使用
 
-<p align="center">
-  <img src="assets/tavily-search.png" alt="Plugins 页面上的 Tavily 卡片：脱敏 Key 列表、绿色主 Key 圆点、每 Key 用量环与 Key 使用策略选择器" width="760" />
-</p>
+1. 在「插件」中**先停用其他 Tavily 版本**。各版本注册同名工具和路由，且共用凭据与设置，请勿同时启用。
+2. [发布页](https://github.com/rourowong/dsh-tavily/releases)提供安装包后，下载 `rourowong-dsh-tavily-0.3.9-dsh03.1.tgz`，解压到一个长期保留的位置。找到内含 `package.json` 和 `cordis.patch.yml` 的 **`package` 子目录**。
+3. 打开「插件 → 添加插件」，填入该子目录的绝对路径，安装并启用「**Tavily 搜索（DSH 0.3）**」。本地目录安装采用链接方式，安装后请不要移动或删除该目录。
+4. 已配置过 Tavily 的用户通常不需要重新填密钥。首次使用时，由**宿主所有者**打开插件详情，点 **+ Add key**，输入密钥后点击对勾 **Save key**。不要把密钥发到对话框或提交到 Git。
 
-## 亮点
+**如果没有安装包**，也可以直接使用 `compat/dsh-0.3` 分支的源码。第 3 步选择 [packages/dsh-tavily](packages/dsh-tavily) 子目录，里面已包含构建好的客户端。不选仓库根目录，也不填上游的 npm 包名。`@rourowong/dsh-tavily` 是插件标识，不是 npm 安装指令。
 
-- 🔑 **多个 Tavily API Key** —— 在 DSH 界面中维护一份扁平的 Key 列表。
-- 🔁 **Key 轮换与故障转移** —— 轮询使用；遇到 HTTP 401/429/432/433 自动换下一个 Key；负载均衡模式可按 Tavily 账号限制在途请求数。
-- 📊 **实时用量** —— 每个 Key 的 Tavily 用量与总计，全部服务端获取，Key 不出服务端。
-- ⚡ **Tavily 直连工具** —— `tavily_extract` 读取已知 URL 的完整内容，`tavily_map` 发现站点链接，`tavily_crawl` 抓取整站，共用同一套 Key 轮换。
-- 📝 **Research 综合报告** —— `tavily_research` 调用 Tavily Research 端点（`mini`/`pro`/`auto`），等待任务完成并返回带引用的综合报告；任务超时未完成时用 `tavily_get_research` 凭 `request_id` 取回。Research 的额度远高于搜索（mini 4–110、pro 15–250 额度），因此按需调用、不设默认。
+试用示例：**“用 Tavily 搜索过去一周关于电池回收的三篇报道，每条附上来源链接。”** 这会向 Tavily 发送真实请求，可能消耗额度。
 
-## 安装
+## 六个工具怎么选
 
-### 在 Plugins 页面安装
+| 目标 | 工具 | 常用参数 |
+| --- | --- | --- |
+| 按主题、日期或域名搜索 | `tavily_search` | `query`、`topic`、`days`、`include_domains` |
+| 读取已知网址的正文 | `tavily_extract` | `urls` |
+| 列出网站内的链接 | `tavily_map` | `url` |
+| 抓取站点中多个页面的内容 | `tavily_crawl` | `url`、`max_depth`、`limit` |
+| 生成多来源调研报告 | `tavily_research` | `input`、`model`、`timeout_seconds` |
+| 取回已提交的调研报告 | `tavily_get_research` | `request_id` |
 
-1. 打开 DSH 侧边栏的 **Plugins（插件）**页面，点击 **Add plugin**。
-2. 填入 npm 包名 **`@moguiyu/dsh-tavily`**，或源码地址
-   **`https://github.com/moguiyu/dsh-tavily`**。该输入框也接受 tarball 与本机绝对路径。
-3. 点击 **Install**，再点击 **Enable now**。刚装好的 bundle 默认是**关闭**的，需要手动启用。
+调研通常比普通搜索消耗更多额度。`timeout_seconds: 0` 只表示提交后不等待，**不代表取消任务**。收到 `requestId` 后，把它作为 `request_id` 取回原报告，避免重复提交。
 
-<p align="center">
-  <img src="assets/install-add-plugin.png" alt="Add plugin 对话框，包名栏中填入 @moguiyu/dsh-tavily" width="640" />
-</p>
+## 密钥、用量与隐私
 
-随后卡片会渲染在 `dsh-tavily` 这个 bundle 自己的页面上 —— 位于描述与其行列表之间。
+- **读取顺序**：优先读取逗号分隔的 `TAVILY_API_KEYS`，去空、去重后没有有效值才使用 `TAVILY_API_KEY`。凭据存储读取异常不会被当成空列表。
+- **使用策略**：轮换模式在 HTTP 401、429、432 或 433 时切换密钥，单次请求中每把密钥最多尝试一次。用量排序模式在保存时按用量重排。负载均衡模式默认每个账号同时处理一个请求，可在 **Account** 列手动修正归组。
+- **管理权限**：只有宿主所有者能管理密钥和查看用量。来自启动环境的只读密钥需在原环境修改后重启 DSH。已有密钥默认脱敏，所有者主动选择 **Show key** 后才显示明文。
+- **从单密钥切换到多密钥**：如果只在环境变量中设置了 `TAVILY_API_KEY`，通过配置卡再添加一把密钥，会把新旧两把密钥都写入可写的凭据列表。若希望密钥只存在于环境变量中，请直接在启动环境里设置 `TAVILY_API_KEYS`。
+- **外部请求**：打开配置卡会向 Tavily 查询用量。调用工具会把查询、网址或调研内容发送给 Tavily。密钥由宿主管理；DSH 主目录中的 `tavily-manager.json` 保存策略、密钥保存时间和分组等信息。浏览器会缓存带脱敏标识的用量快照。
+- **回退**：先停用这个分支的插件，再启用与宿主兼容的其他版本。停用会移除工具，不会删除共用的密钥和设置。
 
-### 用命令行安装
+## 开发与验证
 
-该对话框接受的内容与 `dsh plugin add` 完全一致，两种方式等价：
-
-```sh
-# 从 npm 安装 —— 稳定版，市场统计以此为准
-dsh plugin --profile web add @moguiyu/dsh-tavily
-
-# 从仓库安装 —— 永远是最新源码
-dsh plugin --profile web add github:moguiyu/dsh-tavily
-```
-
-`--profile <name>` 指定安装到哪个 profile；两种写法解析到同一个插件。
-
-> **环境要求** —— DSH 目前是开发者预览版（`0.1.x-rc/alpha`、`0.2.x-rc/alpha`）。工具与 Key/用量路由**已在 `0.1.6-alpha.2`、`0.1.7-rc.2`、`0.2.0-rc.2`、`0.2.1-rc` 线与 `0.2.2-rc` 线上实测**，并**预期在 `0.1.0-rc.7` 起的每一条声明线上可用** —— peer 范围刻意比「已实测」商店矩阵更宽。**卡片与 Plugins 页面的安装入口都需要 `0.1.6-alpha.2` 或更新版本** —— 该版本新增了 Plugins 页面并把插件配置移到那里；更早的版本上插件功能完整、可用命令行安装，只是没有卡片。npm 包名是带 scope 的 `@moguiyu/dsh-tavily`，不是同名的社区 `dsh-tavily` provider 替换插件。
-
-> **兼容性** —— `0.3.x` 是单一自包含包：工具、路由与卡片都在 `@moguiyu/dsh-tavily` 内，只使用长期稳定的 `ctx.tools` / `ctx.webServer` / `ctx.credentials` / `ctx.systemPrompt` 接缝，不再有任何按版本特性探测的代码路径。peer 范围按宿主元组逐条列出（<!-- compat:lines -->`^0.1.0-rc.7`、`^0.1.1-rc.1`、`^0.1.2-alpha.2`、`^0.1.3-alpha.1`、`^0.1.5-0`、`^0.1.6-0`、`^0.1.7-0`、`^0.2.0-0`、`^0.2.1-0`、`^0.2.2-0`<!-- /compat:lines -->），因为预发布比较符不会级联 —— 新的宿主版本线要新增比较符，而不是放宽旧的。`dsh.compatibility.dshReleases` 是更窄的「已实测」商店兼容矩阵：最近几条宿主线的滚动窗口，而不是历史账本。两者都由 [`compatibility.json`](compatibility.json) 这一个文件生成，因此不会互相漂移。
-
-## 包结构
-
-**只有一个包。** 早期版本还发布过 `@moguiyu/dsh-tavily-backend` 与 `@moguiyu/dsh-tool-tavily-search`。自 `0.3.0` 起两者都并入 `@moguiyu/dsh-tavily`，该包已完全自包含；两个旧包已弃用，不再更新。
-
-| 包 | 作用 |
-|---|---|
-| [`@moguiyu/dsh-tavily`](packages/dsh-tavily) | 全部功能：`tavily_search` + `tavily_extract` / `tavily_map` / `tavily_crawl` + `tavily_research` / `tavily_get_research`、Key/用量路由，以及 Plugins 页面上的卡片 |
-
-## 凭据
-
-- `TAVILY_API_KEYS` —— 逗号分隔的 Key 列表；工具按它轮换，遇到 HTTP 401/429/432/433 自动重试。
-- `TAVILY_API_KEY` —— 主 Key，会自动同步为列表中的第一个 Key。
-
-两者均由卡片自动维护。Key 离开服务端时始终脱敏，任何状态文件都不保存 Key 内容。
-
-## Key 使用策略
-
-- **轮流使用** —— 轮询；遇到 HTTP 401/429/432/433 就换下一个 Key。
-- **用量最少优先 / 用量最多优先** —— 保存时按 Tavily 实时用量重排 Key。
-- **负载均衡（Load balance）** —— 每个 Tavily 账号同时最多 *N* 个请求在途（默认 1），并发调用在账号之间分散，因此单个免费账号不会被并发打爆。Tavily 的 100 请求/分钟是按账号计算的，而多把 Key 可能属于同一个账号；账号归组由各 Key 在 `/usage` 返回的 `account` 数据推断，卡片 **Account** 列可手动固定或单独拆分某个 Key。
-
-无法服务的 Key 会被跳过而不是让调用失败：**401、429、432（套餐额度用尽）、433（按量付费额度用尽）都会自动切换到下一个 Key**，且单次调用中每把 Key 最多尝试一次。
-
-## Tavily 工具
-
-`tavily_search` 以及直连工具与 research 组合，均独立于 `web_search`：
-
-- `tavily_search` —— 完整搜索能力（`search_depth`、`topic`、`days`、域名过滤、`include_answer`、`include_raw_content`）；
-- `tavily_extract` —— 抓取已知 HTTP(S) URL 的完整内容；
-- `tavily_map` —— 只发现站点链接，不抓取页面内容；
-- `tavily_crawl` —— 抓取整站并返回各页面提取内容；
-- `tavily_research` —— 提交 Tavily Research 任务并等待带引用的综合报告（`model`：`mini` / `pro` / `auto`，另有 `citation_format`、`output_length`、域名过滤与可选的 `output_schema`）；
-- `tavily_get_research` —— 当任务超出首次调用的等待时间时，用 `request_id` 取回结果。
-
-`tavily_research` 会轮询任务并在完成时返回报告；`timeout_seconds: 0` 表示只排队并立即返回 id。`mini` 适合窄问题（实测约 11 秒、9 额度），`pro` 适合宽问题（数分钟）。由于 research 按次动态计费且远高于搜索（mini 4–110、pro 15–250 额度），它是每次调用的选择，而不是默认行为。
-
-compose 该插件即注册这些工具，没有单独的工具开关。若要关闭，请用其 Plugins 页面上的开关停用整个插件 —— 无论开关如何，内置 `web_search` 都保留自己的 provider，其 schema 也不会被改动。
-
-## 状态文件
-
-- `~/.dsh/tavily-manager.json` —— Key 保存日期、策略、每账号并发上限与账号归组（仅脱敏名称）
-
-权限 `600`，不保存任何密钥。
-
-## 开发
+使用 Node.js 22 或更高版本，在仓库根目录执行：
 
 ```sh
-pnpm install
-pnpm test
-pnpm build
+npm ci --ignore-scripts
+npm run build
+node packages/dsh-tavily/scripts/sync-compatibility.mjs --check
+npm test
+npm pack ./packages/dsh-tavily --ignore-scripts
 ```
 
-## 许可证
+测试使用真实的 DSH 工具注册器和提示词服务，凭据及 Tavily 响应使用测试数据，不需要真实密钥。覆盖工具调度、限流换钥、管理权限、界面状态和卸载重载，不等同于验证真实账号计费或浏览器布局。修改 [兼容矩阵](compatibility.json) 后，先用 `--write` 同步清单与文档，再运行检查。只将实际验证过的版本填入 `verifiedReleases`。
 
-MIT
+## 许可与致谢
+
+采用 [MIT 许可](LICENSE)，保留原作者 moguiyu 的版权声明。此版本由社区独立维护，不是原作者、Tavily 或 DeepSeek 的官方发行版。

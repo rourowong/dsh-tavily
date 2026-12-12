@@ -1,13 +1,10 @@
-import { test } from 'node:test'
+import { beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 import { installBackend } from '../src/backend.js'
+import { isolatedHome } from '../test-support/isolated-home.js'
 
-// Hermetic run: every state read/write goes to a throwaway home.
-process.env.DSH_HOME = mkdtempSync(join(tmpdir(), 'dsh-tavily-route-'))
+beforeEach(isolatedHome)
 
 const routes = new Map()
 
@@ -47,7 +44,11 @@ function stubContext(options = {}) {
     get(name) { return name === 'credentials' ? credentials : undefined },
     effect(run) { run(); return () => {} },
     webServer: {
-      register(entry) { routes.set(entry.path, entry.handler); return () => {} },
+      register(entry) {
+        assert.equal(entry.auth, 'required')
+        routes.set(entry.path, entry.handler)
+        return () => {}
+      },
     },
   }
   installBackend(ctx)
@@ -70,13 +71,49 @@ function callRoute(path, init = {}) {
       if (init.body !== undefined) req.emit('data', Buffer.from(JSON.stringify(init.body)))
       req.emit('end')
     })
-    handler(req, res)
+    handler(req, res, 'peer' in init ? init.peer : { principal: { kind: 'owner' } })
   })
 }
 
 const KEY_A = 'tvly-dev-aaaaaaaaaaaaaaaa'
 const KEY_B = 'tvly-dev-bbbbbbbbbbbbbbbb'
 const KEY_C = 'tvly-dev-cccccccccccccccc'
+
+test('both routes require a host owner before any credential lookup', async () => {
+  const { credentials, sets } = stubContext()
+  let reads = 0
+  credentials.resolve = credentials.describe = async () => { reads++; throw new Error('unexpected read') }
+  for (const peer of [undefined, {}, { principal: { kind: 'guest' } }]) {
+    for (const path of ['/api/tavily-manager', '/api/tavily-usage']) {
+      assert.equal((await callRoute(path, { peer })).status, 403)
+    }
+    assert.equal((await callRoute('/api/tavily-manager', { peer, query: '?reveal=example' })).status, 403)
+    assert.equal((await callRoute('/api/tavily-manager', { peer, method: 'POST', body: { add: [KEY_A] } })).status, 403)
+  }
+  assert.equal((await callRoute('/api/tavily-usage', { method: 'POST' })).status, 405)
+  assert.equal(reads, 0)
+  assert.deepEqual(sets, [])
+})
+
+test('a failed credentials read never turns a save into a list replacement', async () => {
+  const { credentials, sets } = stubContext({ values: { TAVILY_API_KEYS: KEY_A } })
+  credentials.resolve = async () => { throw new Error('store unavailable') }
+  const res = await callRoute('/api/tavily-manager', { method: 'POST', body: { add: [KEY_B] } })
+  assert.equal(res.status, 500)
+  assert.deepEqual(sets, [])
+})
+
+test('an inherited primary is not copied or replaced when changing settings', async () => {
+  const { sets } = stubContext({ values: { TAVILY_API_KEY: KEY_A }, readonly: ['TAVILY_API_KEY'] })
+  const post = (body) => callRoute('/api/tavily-manager', { method: 'POST', body })
+  const result = await post({ strategy: 'load-balance', accountCap: 2 })
+  assert.equal(result.body.source, 'primary')
+  assert.equal(result.body.keys[0].removable, false)
+  assert.equal((await post({ remove: [result.body.keys[0].masked], add: [KEY_B] })).status, 409)
+  assert.deepEqual(sets, [])
+  assert.equal((await post({ add: [KEY_B] })).status, 200)
+  assert.deepEqual(sets, [{ ref: 'TAVILY_API_KEYS', value: `${KEY_A},${KEY_B}` }])
+})
 
 test('GET /api/tavily-manager loads without ReferenceError', async () => {
   const { sets } = stubContext()

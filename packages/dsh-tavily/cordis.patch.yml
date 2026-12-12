@@ -1,3 +1,3 @@
 - insert:
-  - id: dsh-tavily
-    name: '@moguiyu/dsh-tavily'
+  - id: dsh-tavily-rourowong
+    name: '@rourowong/dsh-tavily'

@@ -1,6 +1,9 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import semver from 'semver'
+import { id } from '../src/client.js'
+import { name as row } from '../src/index.js'
 
 import {
   check,
@@ -20,12 +23,35 @@ import {
 //
 // The two lists mean different things. `lines`/`cordis` are the span the seam
 // mechanism covers (best effort, kept wide); `verifiedReleases` is the store
-// matrix (the narrower set actually booted here, a rolling window over the last
-// few host lines). Adding to the second is a claim — verify it first and record
-// it in `docs/agents/verification.md`.
+// matrix (the narrower set actually tested). Verify additions to the second
+// list first and record them in CHANGELOG.md.
 
 test('compatibility.json satisfies its own invariants', () => {
   validate(loadData())
+})
+
+test('workspace, package, client and localized metadata describe the same fork', () => {
+  const read = path => readFileSync(new URL(path, import.meta.url), 'utf8')
+  const pkg = JSON.parse(read('../package.json'))
+  const workspace = JSON.parse(read('../../../package.json'))
+  assert.equal(pkg.name, '@rourowong/dsh-tavily')
+  assert.equal(id, pkg.name)
+  assert.equal(workspace.version, pkg.version)
+  assert.equal(workspace.dependencies[pkg.name], 'file:packages/dsh-tavily')
+  for (const manifest of [pkg, workspace]) {
+    assert.equal(manifest.engines.dsh, hostRange(loadData()))
+    assert.equal(manifest.private, true)
+  }
+  const patch = read('../' + pkg.dsh.bundle.patch)
+  assert.equal(patch, read('../../../' + workspace.dsh.bundle.patch))
+  assert.ok(patch.includes(`id: ${row}\n`) && patch.includes(`name: '${pkg.name}'`))
+  for (const lang of ['en', 'zh']) {
+    const localePath = pkg.exports['./locale/*.json'].replace('*', lang)
+    const { meta } = JSON.parse(read('../' + localePath))
+    assert.match(meta.title, /Tavily.*DSH 0\.3/)
+    assert.ok(meta.description.includes('+ Add key'))
+  }
+  assert.match(read('../' + pkg.exports['./icon']), /^<svg /)
 })
 
 test('the manifests and READMEs match compatibility.json', () => {
@@ -57,18 +83,16 @@ test('the store matrix is exactly the verified release list', () => {
 // Dropping a comparator is a BREAKING change for anyone still on that line, and
 // it is the kind of edit that used to slip through silently. Retiring a line is
 // deliberate: delete it here in the same commit that explains why.
-const BASELINE_LINES = [
-  '0.1.0-rc.7',
-  '0.1.1-rc.1',
-  '0.1.2-alpha.2',
-  '0.1.3-alpha.1',
-  '0.1.5-0',
-  '0.1.6-0',
-  '0.1.7-0',
-  '0.2.0-0',
-  '0.2.1-0',
-  '0.2.2-0',
-]
+// This fork targets the 0.3 peer identity and tool guidance contracts.
+// Hosts on 0.1/0.2 should keep using the original plugin.
+const BASELINE_LINES = ['0.3.0-rc.1']
+
+test('the fork does not advertise compatibility with untested host lines', () => {
+  const range = hostRange(loadData())
+  for (const version of ['0.2.3-alpha.4', '0.3.0-alpha.1', '0.4.0-rc.1']) {
+    assert.equal(semver.satisfies(version, range, { includePrerelease: true }), false)
+  }
+})
 
 test('the declared span never shrinks silently', () => {
   const data = loadData()

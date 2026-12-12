@@ -1,47 +1,23 @@
-# @moguiyu/dsh-tavily
+# Tavily search · DSH 0.3
 
-Everything in one package: the advanced Tavily model tools (`tavily_search`, `tavily_extract`,
-`tavily_map`, `tavily_crawl`, `tavily_research`, `tavily_get_research`), the key/usage HTTP
-routes, and the browser card on the **Plugins** page.
+Community prerelease `@rourowong/dsh-tavily@0.3.9-dsh03.1`, based on [moguiyu/dsh-tavily v0.3.9](https://github.com/moguiyu/dsh-tavily/tree/v0.3.9). Tested with DeepSeek Harness Web `0.3.0-rc.1`. Only enable **one** Tavily bundle at a time.
 
-- **`tavily_search`** — full Tavily surface (`max_results`, `search_depth`, `topic`, `days`,
-  `include_answer`, `include_raw_content`, `include_domains`, `exclude_domains`).
-- **`tavily_extract` / `tavily_map` / `tavily_crawl`** — read a known URL's content, map a
-  site's links, or crawl a site and return its pages. Same key-rotation/failover as search.
-- **`tavily_research` / `tavily_get_research`** — Tavily's Research endpoint: queue a task
-  (`model`: `mini` / `pro` / `auto`, plus `citation_format`, `output_length`, domain filters and an
-  optional `output_schema`), wait for it, and get a synthesized, cited report; the second tool
-  collects a task that outlived the first call. Research is billed per request and far above
-  search — **mini 4-110 credits, pro 15-250**, against 1-2 for a search — so it is a per-call
-  choice, never a default. `timeout_seconds: 0` queues the task and returns its id immediately.
-- **Card** — key list, usage gauge, and the strategy selector. It registers into the Plugins
-  page's `plugins.bundle.config` slot, keyed `@moguiyu/dsh-tavily`, and needs DSH
-  **0.1.6-alpha.2 or newer** — the release that retired `settings.plugin.item` and moved plugin
-  configuration off the Settings page. On older lines the tools and routes work; there is simply
-  no card.
-- **`web_search` is never replaced** — no `ctx.web` provider is registered and
-  `web.searchProvider` is never rewritten; the built-in `web_search` keeps its native provider
-  and schema.
+## 快速使用
 
-Host half: plain ESM (`src/index.js`, `src/tools.js`, `src/backend.js`, `src/lib.js`). Client
-half: prebuilt `window.__ModuleLoader__` bundle at `lib/client.js`, generated from
-`src/client.js` via `pnpm build`.
+1. 先停用其他 Tavily 版本。此版本不替换内置 `web_search`。
+2. 插件沿用已有密钥。需要添加时，请由宿主所有者打开「Tavily 搜索（DSH 0.3）」的配置卡，点击 **+ Add key**，填入密钥后点对勾 **Save key**。不要在聊天中发送密钥。
+3. 在对话中指定任务，例如“用 Tavily 搜索最近的开源数据库新闻，并附上来源”。打开配置卡会向 Tavily 查询用量；实际检索或调研可能消耗额度。
 
-Earlier releases split this across `@moguiyu/dsh-tool-tavily-search` and
-`@moguiyu/dsh-tavily-backend`, which this package imported as regular dependencies. From 0.3.0
-both are folded in here: one package means no dependency range can drift behind the contract,
-which is exactly how the old tool-level switch broke. Both old packages are deprecated.
+优先使用密钥列表 `TAVILY_API_KEYS`，为空时回退到 `TAVILY_API_KEY`。启动环境提供的值是只读的。停用不会删除密钥或策略。
 
-There is no tool-level on/off switch. Composing the plugin registers the tools, and the Plugins
-page's own bundle toggle is the only on/off.
+## Quick start
 
-## Compatibility
+Disable other Tavily bundles first. The host owner can add a key under **Plugins → Tavily search (DSH 0.3) → + Add key → Save key**. Existing credentials are reused. `TAVILY_API_KEYS` takes priority over `TAVILY_API_KEY`. Environment values are read-only.
 
-Verified on `0.1.6-alpha.2`, `0.1.7-rc.2`, `0.2.0-rc.2`, the `0.2.1-rc` line and the `0.2.2-rc`
-line, and expected to work on every declared line back to `0.1.0-rc.7`; the peer ranges list one
-comparator per host line. Installability is decided by those peer ranges, so a harness upgrade
-never needs a plugin-side flag — and an in-place update from the Plugins page is safe: the plugin
-disposes the tool half on removal, so the replacing version always starts from a clean slate.
+- `tavily_search` searches the web; `tavily_extract` reads known pages.
+- `tavily_map` finds links; `tavily_crawl` extracts pages from a site.
+- `tavily_research` requests a report; `tavily_get_research` retrieves it by `request_id`.
 
-See the [workspace README](https://github.com/moguiyu/dsh-tavily#readme) for install and
-configuration.
+The card checks usage with Tavily. Tool calls send requests to Tavily and may consume credits; research can cost considerably more than search. Disabling the bundle preserves your credentials and settings. The built-in `web_search` is unchanged.
+
+[English guide](https://github.com/rourowong/dsh-tavily/blob/compat/dsh-0.3/README.md) · [中文说明](https://github.com/rourowong/dsh-tavily/blob/compat/dsh-0.3/README.zh-CN.md) · MIT © 2026 moguiyu

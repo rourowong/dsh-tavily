@@ -1,15 +1,14 @@
-import { test } from 'node:test'
+import { beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { installBackend } from '../src/backend.js'
 import { maskValue } from '../src/lib.js'
+import { isolatedHome } from '../test-support/isolated-home.js'
 
-// Hermetic run: every state read/write goes to a throwaway home.
-process.env.DSH_HOME = mkdtempSync(join(tmpdir(), 'dsh-tavily-accounts-'))
+beforeEach(isolatedHome)
 
 const STATE = () => join(process.env.DSH_HOME, 'tavily-manager.json')
 const routes = new Map()
@@ -77,7 +76,7 @@ function callRoute(path, init = {}) {
       if (init.body !== undefined) req.emit('data', Buffer.from(JSON.stringify(init.body)))
       req.emit('end')
     })
-    handler(req, res)
+    handler(req, res, { principal: { kind: 'owner' } })
   })
 }
 

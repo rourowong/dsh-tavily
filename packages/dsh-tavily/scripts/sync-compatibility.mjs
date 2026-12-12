@@ -11,10 +11,8 @@
  * - the `@deepseek-ai/dsh-home-paths` and `@deepseek-ai/dsh-tools` peer ranges
  *   in `packages/dsh-tavily/package.json` — one `^<minimum>` comparator per
  *   supported line;
- * - the `@deepseek-ai/cordis` peer range in the same manifest;
- * - `dsh.compatibility.dshReleases` in BOTH manifests (the repo-root wrapper
- *   mirrors the package's, deliberately: it is what a `dsh plugin add
- *   github:…` reading of the root manifest sees);
+ * - the `@deepseek-ai/cordis` peer range and both `engines.dsh` gates;
+ * - `dsh.compatibility.dshReleases` in both the workspace and plugin manifests;
  * - the comparator list between the `<!-- compat:lines -->` sentinels in
  *   `README.md` and `README.zh-CN.md`.
  *
@@ -31,9 +29,8 @@
  *   declaration, additive, and cheap to keep wide. Dropping one is a breaking
  *   change for anyone still on that line, so lines are retired on a trigger
  *   (they no longer boot, or supporting them needs a conditional), never on age.
- * - `verifiedReleases` is the STORE MATRIX — the narrower set actually booted
- *   here, kept as a rolling window of the last few host tuples. Adding a release
- *   is a CLAIM: verify it first and record it in `docs/agents/verification.md`.
+ * - `verifiedReleases` is the list of hosts actually tested. Verify new
+ *   releases first and record the test scope in `CHANGELOG.md`.
  *
  * `--check` is a fixed-point test: applying the transforms to a correct file
  * reproduces it byte for byte, so drift in any of the four files fails.
@@ -43,7 +40,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { join } from 'node:path'
 import semver from 'semver'
 
-const ROOT = fileURLToPath(new URL('../../..', import.meta.url)).replace(/\/+$/, '')
+const ROOT = fileURLToPath(new URL('../../..', import.meta.url)).replace(/[\\/]+$/, '')
 const DATA_PATH = join(ROOT, 'compatibility.json')
 const PACKAGE_PATH = join(ROOT, 'packages', 'dsh-tavily', 'package.json')
 const ROOT_PACKAGE_PATH = join(ROOT, 'package.json')
@@ -135,14 +132,14 @@ function withMatrix(text, body) {
 }
 
 export function expectedPackageJson(text, data) {
-  let out = text
+  let out = withDepRange(text, 'dsh', hostRange(data))
   for (const dep of HOST_PEERS) out = withDepRange(out, dep, hostRange(data))
   out = withDepRange(out, CORDIS_PEER, cordisRange(data))
   return withMatrix(out, matrix(data))
 }
 
 export function expectedRootPackageJson(text, data) {
-  return withMatrix(text, matrix(data))
+  return withMatrix(withDepRange(text, 'dsh', hostRange(data)), matrix(data))
 }
 
 export function expectedReadme(text, data, separator) {

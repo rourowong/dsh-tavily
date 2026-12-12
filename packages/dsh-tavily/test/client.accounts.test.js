@@ -4,6 +4,7 @@ import { test } from 'node:test'
 import {
   byClass,
   createHarness,
+  flatten,
   flush,
   jsonResponse,
   optionValues,
@@ -65,6 +66,35 @@ function mount(t, options = {}) {
 
 const accountSelect = (element, masked) =>
   byClass(element, 'dts-account').find((node) => node.props['data-masked'] === masked)
+
+test('an inherited primary permits adding to a writable list but not editing or deleting the row', async (t) => {
+  const data = managerPayload()
+  data.source = 'primary'
+  data.keys = [{ ...data.keys[0], removable: false }]
+  const harness = createHarness(t, { routes: {
+    '/api/tavily-manager': () => jsonResponse(data),
+    '/api/tavily-usage': () => jsonResponse(usagePayload()),
+  } })
+  harness.render()
+  await flush()
+  harness.render()
+  assert.match(textOf(harness.element()), /TAVILY_API_KEY is read-only/)
+  const buttons = flatten(harness.element()).filter(node => node.type === 'button')
+  const locked = buttons.filter(button => button.props.title?.includes('Read-only'))
+  assert.equal(locked.length, 2)
+  assert.ok(locked.every(button => button.props.disabled))
+  assert.equal(buttons.find(button => textOf(button) === '+ Add key').props.disabled, false)
+})
+
+test('an owner-only error replaces the settings form', async (t) => {
+  const denied = () => jsonResponse({ ok: false, error: 'Host owner required' })
+  const harness = createHarness(t, { routes: { '/api/tavily-manager': denied, '/api/tavily-usage': denied } })
+  harness.render()
+  await flush()
+  harness.render()
+  assert.equal(harness.element().props.role, 'alert')
+  assert.equal(textOf(harness.element()), 'Host owner required')
+})
 
 test('load balance is offered as a strategy, with a hint that says what it does', async (t) => {
   const { harness } = mount(t, { strategy: 'rotate' })

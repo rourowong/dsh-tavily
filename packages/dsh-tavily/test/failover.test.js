@@ -1,15 +1,10 @@
-import { test } from 'node:test'
+import { beforeEach, test } from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
 
 import { apply } from '../src/index.js'
+import { isolatedHome } from '../test-support/isolated-home.js'
 
-// Hermetic run: the tools half now reads the concurrency policy from the state
-// file, so these tests must not inherit whatever the developer's own ~/.dsh
-// says — a load-balance setting there would change what is under test.
-process.env.DSH_HOME = mkdtempSync(join(tmpdir(), 'dsh-tavily-failover-'))
+beforeEach(isolatedHome)
 
 // A key pool is only useful if a key that cannot serve a request is skipped.
 // Tavily reports an over-limit *account* as HTTP 432 (plan limit) or 433
@@ -55,12 +50,34 @@ function bench(keys) {
   }
 
   apply(ctx)
-  return { tools }
+  return { tools, credentials }
 }
 
 function tavilyResponse(status, body) {
   return { status, ok: status >= 200 && status < 300, async json() { return body } }
 }
+
+test('search falls back to a single key only if the list is empty', async (t) => {
+  const { tools, credentials } = bench([])
+  const search = tools.find(tool => tool.name === 'tavily_search')
+  const reads = [], attempts = []
+  const refs = { TAVILY_API_KEY: 'fallback', TAVILY_API_KEYS: ' , ' }
+  credentials.resolve = async ref => { reads.push(ref); return { value: refs[ref] } }
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    attempts.push(init.headers.authorization)
+    return tavilyResponse(200, { results: [] })
+  })
+  await assert.rejects(search.execute({ query: ' ' }, {}), /non-empty string/)
+  assert.deepEqual(reads, [])
+  await search.execute({ query: 'x' }, {})
+  refs.TAVILY_API_KEYS = 'preferred,preferred'
+  await search.execute({ query: 'y' }, {})
+  assert.deepEqual(reads, ['TAVILY_API_KEYS', 'TAVILY_API_KEY', 'TAVILY_API_KEYS'])
+  delete refs.TAVILY_API_KEYS
+  delete refs.TAVILY_API_KEY
+  await assert.rejects(search.execute({ query: 'z' }, {}), /TAVILY_API_KEYS or TAVILY_API_KEY/)
+  assert.deepEqual(attempts, ['Bearer fallback', 'Bearer preferred'])
+})
 
 test('a key over its plan limit fails over to the next key (HTTP 432)', async (t) => {
   const seen = []

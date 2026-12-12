@@ -1,5 +1,11 @@
 node_modules/
 dist/
+*.tgz
+.env
+.env.*
+.credentials.yaml
+.dsh/
+tavily-manager.json
 *.log
 .DS_Store
 AGENTS.md

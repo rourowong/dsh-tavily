@@ -1,118 +1,58 @@
-# dsh-tavily
+# Tavily for DeepSeek Harness 0.3
 
-English | [简体中文](README.zh-CN.md)
+English · [简体中文](README.zh-CN.md) · [Changes](CHANGELOG.md) · [Upstream](https://github.com/moguiyu/dsh-tavily)
 
-[![awesome · DSH plugin](https://awesome-dsh-plugin.com/badge.svg)](https://awesome-dsh-plugin.com/p/moguiyu/dsh-tavily--packages-dsh-tavily/) [![推荐 dshfind](https://img.shields.io/badge/%E6%8E%A8%E8%8D%90-dshfind-ffd700?labelColor=555555)](https://dshfind.com/zh/plugins/moguiyu/dsh-tavily?ref=badge)
+Search the web, read pages and request cited research reports from a DeepSeek Harness (DSH) conversation. This plugin adds six Tavily tools **without replacing `web_search`**. It supports a single API key or a pool of keys with failover and per-account concurrency limits.
 
-Tavily web search for [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) (DSH) — **multiple API keys**, **rotation and failover**, a **live usage gauge**, the direct **`extract` / `map` / `crawl`** tools, **`research`** for synthesized reports, and a key-management card on the **Plugins** page.
-
-The built-in `web_search` tool is **never replaced**: Tavily is an *addition* to the native search, not a swap-in for it. This plugin registers no web-search provider and never rewrites `web.searchProvider`.
-
-<p align="center">
-  <img src="assets/tavily-search.png" alt="The Tavily card on the Plugins page: masked key list with the green primary dot, per-key usage circles, and the key-usage strategy selector" width="760" />
-</p>
-
-## Highlights
-
-- 🔑 **Multiple Tavily API keys** — manage a flat key list from the DSH UI.
-- 🔁 **Key rotation & failover** — round-robin across keys; automatically retries on HTTP 401/429/432/433, and a load-balance mode caps in-flight requests per Tavily account.
-- 📊 **Live usage gauge** — per-key Tavily usage and totals, fetched server-side without exposing keys.
-- ⚡ **Direct Tavily tools** — `tavily_extract` reads a known URL's content, `tavily_map` discovers a site's links, and `tavily_crawl` pulls an entire site, all under the same key rotation.
-- 📝 **Research reports** — `tavily_research` runs Tavily's Research endpoint (`mini`/`pro`/`auto`), waits for the task and returns a synthesized, cited report; `tavily_get_research` collects one that was still running. Research costs far more credits than search (mini 4–110, pro 15–250), so it stays opt-in per call.
+**Community fork by [rourowong](https://github.com/rourowong/dsh-tavily), based on [moguiyu/dsh-tavily v0.3.9](https://github.com/moguiyu/dsh-tavily/tree/v0.3.9).** The compatibility branch is `compat/dsh-0.3`, not `main`. The prerelease is `0.3.9-dsh03.1`. It targets DSH <!-- compat:lines -->`^0.3.0-rc.1`<!-- /compat:lines -->; the version tested is **DSH Web 0.3.0-rc.1**. For older hosts, use upstream. No version exemption is needed on the tested host.
 
 ## Install
 
-### From the Plugins page
+1. Disable any other Tavily bundle in **Plugins** first. The tools, routes, credentials and settings are shared; do not enable two editions at once.
+2. Download `rourowong-dsh-tavily-0.3.9-dsh03.1.tgz` from the [release assets](https://github.com/rourowong/dsh-tavily/releases) when available. Extract it into a stable location. Use the inner **`package` directory** containing `package.json` and `cordis.patch.yml`, not the archive's parent folder.
+3. In **Plugins → Add plugin**, enter the absolute path to that directory. Install and enable **Tavily search (DSH 0.3)**. A directory installation links to the folder, so keep it in place.
+4. Existing Tavily credentials are reused. If you need a key, open the plugin as the **host owner**, select **+ Add key**, paste your key and select the check mark (**Save key**). Never send your key in chat or commit it to Git.
 
-1. Open **Plugins** in the DSH sidebar and choose **Add plugin**.
-2. Enter the npm package name **`@moguiyu/dsh-tavily`**, or the GitHub address
-   **`https://github.com/moguiyu/dsh-tavily`** for the source. The field also takes a tarball or an
-   absolute local path.
-3. Press **Install**, then **Enable now**. A freshly installed bundle stays switched **off** until
-   you enable it.
+**Installing from source instead?** Check out `compat/dsh-0.3` and select the [packages/dsh-tavily](packages/dsh-tavily) directory in step 3. It includes a prebuilt client. Do not select the workspace root or use the upstream npm name. `@rourowong/dsh-tavily` is the bundle ID, not a registry installation instruction.
 
-<p align="center">
-  <img src="assets/install-add-plugin.png" alt="The Add plugin dialog with @moguiyu/dsh-tavily entered in the package name field" width="640" />
-</p>
+Try asking: *“Use Tavily to find three recent articles on battery recycling. Link each source.”* This sends a real query to Tavily and may spend credits.
 
-The card then renders on the `dsh-tavily` bundle's own page — between its description and its rows.
+## Choose a tool
 
-### From the CLI
+| If you want to… | Ask for | Example input |
+| --- | --- | --- |
+| Search by topic, date or domain | `tavily_search` | `query`, `topic`, `days`, `include_domains` |
+| Read one or more known pages | `tavily_extract` | `urls` |
+| Discover a site's links | `tavily_map` | `url` |
+| Read related pages on a site | `tavily_crawl` | `url`, `max_depth`, `limit` |
+| Commission a multi-source report | `tavily_research` | `input`, `model`, `timeout_seconds` |
+| Retrieve a pending report | `tavily_get_research` | `request_id` |
 
-The dialog accepts exactly what `dsh plugin add` accepts, so either route works:
+Research can cost substantially more than a normal search. `timeout_seconds: 0` queues the job without waiting; it does **not** cancel the job. Pass its returned `requestId` as `request_id` to retrieve the result rather than starting another job.
 
-```sh
-# from the npm release — the stable, marketplace-counted version
-dsh plugin --profile web add @moguiyu/dsh-tavily
+## Keys, limits and privacy
 
-# from the repository — always the latest source
-dsh plugin --profile web add github:moguiyu/dsh-tavily
-```
+- `TAVILY_API_KEYS` is a comma-separated list. The plugin trims it and removes duplicates. Only an empty or absent list falls back to `TAVILY_API_KEY`. A store error is not treated as an empty list.
+- **Rotate** tries each key at most once per request on HTTP 401, 429, 432 or 433. **Lowest/Highest usage first** sorts the keys by usage on save. **Load balance** limits concurrent requests per account (default: one); adjust inferred groups in the **Account** column.
+- Only the host owner can manage keys and view usage. Environment-provided values are read-only. Change them in the launch environment, then restart DSH. The card masks existing keys unless the owner explicitly selects **Show key**.
+- If you use only an environment-provided `TAVILY_API_KEY`, adding another key in the card saves **both** values to the writable key list. To keep all keys exclusively in the environment, set `TAVILY_API_KEYS` there instead.
+- Opening the card requests usage from Tavily. Tool calls send the provided query, URLs or research instructions to Tavily. The credential store holds keys; `tavily-manager.json` in the DSH home holds strategy, key timestamps and account groups. The browser caches a usage snapshot with masked identifiers.
+- **Rollback:** disable this fork first. The toggle removes its tools, not the shared credentials or settings. Enable another edition only if it supports your host.
 
-`--profile <name>` picks the profile to install into; both forms resolve to the same plugin.
+## Develop and verify
 
-> **Requirements** — DSH is a development preview (`0.1.x-rc/alpha`, `0.2.x-rc/alpha`). The tools and the key/usage routes are **verified** on `0.1.6-alpha.2`, `0.1.7-rc.2`, `0.2.0-rc.2`, the `0.2.1-rc` line and the `0.2.2-rc` line, and are **expected to work on every declared line back to `0.1.0-rc.7`** — the peer range is deliberately wider than the verified store matrix. Both the **card** and the **Plugins-page install route** need `0.1.6-alpha.2` or newer, the release that added the Plugins page and moved plugin configuration there; on older lines the plugin is fully functional and installs from the CLI, it simply has no card. The npm name is the scoped `@moguiyu/dsh-tavily`, not the similarly-named community `dsh-tavily` provider-swap plugin.
-
-> **Compatibility** — `0.3.x` is a single self-contained package: the tools, the routes and the card all live in `@moguiyu/dsh-tavily`, which uses only the long-stable `ctx.tools` / `ctx.webServer` / `ctx.credentials` / `ctx.systemPrompt` seams. There is no version-specific code path left to feature-detect. Peer ranges list one comparator per host tuple (<!-- compat:lines -->`^0.1.0-rc.7`, `^0.1.1-rc.1`, `^0.1.2-alpha.2`, `^0.1.3-alpha.1`, `^0.1.5-0`, `^0.1.6-0`, `^0.1.7-0`, `^0.2.0-0`, `^0.2.1-0`, `^0.2.2-0`<!-- /compat:lines -->), because prerelease comparators never cascade — a new host line means a new comparator, not a widened old one. `dsh.compatibility.dshReleases` is the narrower, actually-verified store matrix: a rolling window over the last few host lines, not a historical ledger. Both are generated from one file, [`compatibility.json`](compatibility.json), so they cannot drift apart.
-
-## Packages
-
-**One package.** Earlier releases also shipped `@moguiyu/dsh-tavily-backend` and `@moguiyu/dsh-tool-tavily-search`. From `0.3.0` both are folded into `@moguiyu/dsh-tavily`, which is now self-contained; the two old packages are deprecated and no longer updated.
-
-| Package | Role |
-|---|---|
-| [`@moguiyu/dsh-tavily`](packages/dsh-tavily) | Everything: `tavily_search` + `tavily_extract` / `tavily_map` / `tavily_crawl` + `tavily_research` / `tavily_get_research`, the key/usage routes, and the Plugins-page card |
-
-## Credentials
-
-- `TAVILY_API_KEYS` — comma-separated key list; the tools rotate through it, retrying on HTTP 401/429.
-- `TAVILY_API_KEY` — primary key auto-synced to the first key.
-
-Both are managed automatically by the card. Keys never leave the server unmasked, and no state file holds key material.
-
-## Key usage strategy
-
-- **Rotate each key** — round-robin; on HTTP 401/429/432/433 the next key is tried.
-- **Lowest usage first / Highest usage first** — re-order keys by live Tavily usage on save.
-- **Load balance** — keep at most *N* requests in flight per Tavily account (1 by default) and spread concurrent calls across accounts, so one free account is never hit in parallel. Tavily's 100 requests/minute applies per account, and several keys can share one account; the grouping is inferred from each key's `account` block on `/usage`, and any key can be pinned or split off by hand in the card's **Account** column.
-
-Keys that cannot serve a request are skipped rather than failing the call: **401, 429, 432 (plan
-limit) and 433 (pay-as-you-go limit) all fail over** to the next key, and every key is tried at most
-once per call.
-
-## Tavily tools
-
-`tavily_search` plus the direct tools and the research pair, all independent of `web_search`:
-
-- `tavily_search` — full search surface (`search_depth`, `topic`, `days`, domain filters, `include_answer`, `include_raw_content`);
-- `tavily_extract` — pull the complete content of known HTTP(S) URLs;
-- `tavily_map` — discover a site's links without fetching page content;
-- `tavily_crawl` — crawl a site and return the extracted content of its pages;
-- `tavily_research` — queue Tavily's Research endpoint and wait for a synthesized, cited report (`model`: `mini` / `pro` / `auto`, plus `citation_format`, `output_length`, domain filters and an optional `output_schema`);
-- `tavily_get_research` — collect a research task by `request_id` when it outlived the first call.
-
-`tavily_research` polls the task and returns the report when it finishes; `timeout_seconds: 0` queues it
-and returns the id immediately. `mini` suits narrow questions (observed live: ~11 s, 9 credits) and
-`pro` broad ones (minutes). Because research is billed dynamically and far above search — mini
-4–110 credits, pro 15–250 — it is a per-call choice, not a default.
-
-Composing the plugin registers them; there is no separate tool-level switch. To turn them off, disable the plugin with the toggle on its Plugins page — the built-in `web_search` keeps its native provider either way, and its schema is never touched.
-
-## State files
-
-- `~/.dsh/tavily-manager.json` — saved key dates, strategy, per-account concurrency cap, and the
-  inferred/pinned account grouping (masked names only)
-
-Mode `600`, no secrets stored.
-
-## Development
+From the repository root with Node.js 22+ and npm:
 
 ```sh
-pnpm install
-pnpm test
-pnpm build
+npm ci --ignore-scripts
+npm run build
+node packages/dsh-tavily/scripts/sync-compatibility.mjs --check
+npm test
+npm pack ./packages/dsh-tavily --ignore-scripts
 ```
+
+The tests mount the actual DSH tool registry and prompt service, use fake credentials and stub Tavily HTTP responses. No Tavily account is required. They cover dispatch, failover, owner checks, UI states and unloading/reloading; they do not validate live billing or browser layout. When updating [compatibility.json](compatibility.json), run the sync script with `--write` before the check. Only add a verified release after testing it.
 
 ## License
 
-MIT
+[MIT](LICENSE). Original work © 2026 moguiyu. This is an independent compatibility fork, not an official release by the upstream author, Tavily or DeepSeek.
