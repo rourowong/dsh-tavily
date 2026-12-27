@@ -1,4 +1,4 @@
-# Tavily search · DSH 0.3 / 0.4
+# Tavily search · DSH 0.4 / 0.3
 
 Community prerelease `@rourowong/dsh-tavily@0.3.9-dsh04.1`, based on [moguiyu/dsh-tavily v0.3.9](https://github.com/moguiyu/dsh-tavily/tree/v0.3.9). Tested with DeepSeek Harness `0.3.0-rc.1` and `0.4.0-rc.1`. Only enable **one** Tavily bundle at a time.
 
@@ -20,4 +20,4 @@ Disable other Tavily bundles first. The host owner can add a key under **Plugins
 
 The card checks usage with Tavily. Tool calls send requests to Tavily and may consume credits; research can cost considerably more than search. Disabling the bundle preserves your credentials and settings. The built-in `web_search` is unchanged.
 
-[English guide](https://github.com/rourowong/dsh-tavily/blob/compat/dsh-0.3/README.md) · [中文说明](https://github.com/rourowong/dsh-tavily/blob/compat/dsh-0.3/README.zh-CN.md) · MIT © 2026 moguiyu
+[English guide](https://github.com/rourowong/dsh-tavily/blob/compat/dsh-0.4/README.md) · [中文说明](https://github.com/rourowong/dsh-tavily/blob/compat/dsh-0.4/README.zh-CN.md) · MIT © 2026 moguiyu
