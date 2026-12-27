@@ -1,9 +1,9 @@
 {
   "name": "dsh-tavily-workspace",
-  "version": "0.3.9-dsh03.1",
+  "version": "0.3.9-dsh04.1",
   "private": true,
   "engines": {
-    "dsh": "^0.3.0-rc.1"
+    "dsh": "^0.3.0-rc.1 || ^0.4.0-rc.1"
   },
   "description": "Tavily for DeepSeek Harness: opt-in advanced Tavily model tools (search, extract, map, crawl, research), multi-key management with rotation, failover and a per-account in-flight cap, usage gauge, and the Tavily Search settings card. The built-in web_search is never replaced. | DSH Tavily 可选高级搜索工具：多 Key 轮换、故障转移与按账号并发上限、research 综合调研，用量仪表盘与插件配置页设置卡片；内置 web_search 永不替换。",
   "type": "module",
@@ -23,7 +23,8 @@
     },
     "compatibility": {
       "dshReleases": {
-        "0.3.0-rc.1": "compatible"
+        "0.3.0-rc.1": "compatible",
+        "0.4.0-rc.1": "compatible"
       }
     }
   },

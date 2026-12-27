@@ -48,7 +48,7 @@ test('workspace, package, client and localized metadata describe the same fork',
   for (const lang of ['en', 'zh']) {
     const localePath = pkg.exports['./locale/*.json'].replace('*', lang)
     const { meta } = JSON.parse(read('../' + localePath))
-    assert.match(meta.title, /Tavily.*DSH 0\.3/)
+    assert.equal(meta.title, lang === 'zh' ? 'Tavily 搜索' : 'Tavily search')
     assert.ok(meta.description.includes('+ Add key'))
   }
   assert.match(read('../' + pkg.exports['./icon']), /^<svg /)
@@ -83,14 +83,16 @@ test('the store matrix is exactly the verified release list', () => {
 // Dropping a comparator is a BREAKING change for anyone still on that line, and
 // it is the kind of edit that used to slip through silently. Retiring a line is
 // deliberate: delete it here in the same commit that explains why.
-// This fork targets the 0.3 peer identity and tool guidance contracts.
 // Hosts on 0.1/0.2 should keep using the original plugin.
-const BASELINE_LINES = ['0.3.0-rc.1']
+const BASELINE_LINES = ['0.3.0-rc.1', '0.4.0-rc.1']
 
-test('the fork does not advertise compatibility with untested host lines', () => {
+test('the DSH gate admits both RCs and stable releases but not earlier alphas or the next minor', () => {
   const range = hostRange(loadData())
-  for (const version of ['0.2.3-alpha.4', '0.3.0-alpha.1', '0.4.0-rc.1']) {
-    assert.equal(semver.satisfies(version, range, { includePrerelease: true }), false)
+  for (const version of [...BASELINE_LINES, '0.3.0', '0.4.0']) {
+    assert.equal(semver.satisfies(version, range, { includePrerelease: true }), true, version)
+  }
+  for (const version of ['0.2.3-alpha.4', '0.3.0-alpha.1', '0.4.0-alpha.3', '0.5.0-alpha.1', '0.5.0']) {
+    assert.equal(semver.satisfies(version, range, { includePrerelease: true }), false, version)
   }
 })
 

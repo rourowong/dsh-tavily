@@ -1,21 +1,23 @@
-# Tavily 搜索 · DeepSeek Harness 0.3 适配版
+# Tavily 搜索 · 适配 DeepSeek Harness 0.3 和 0.4
 
 [English](README.md) · 简体中文 · [更新记录](CHANGELOG.md) · [上游项目](https://github.com/moguiyu/dsh-tavily)
 
 在 DeepSeek Harness（DSH）对话中搜索网页、提取正文、抓取站点，或生成带引用的调研报告。插件新增六个 Tavily 工具，**不替换内置的 `web_search`**。既可使用单个密钥，也支持多密钥轮换、故障切换和按账号限制并发。
 
-这是 [rourowong](https://github.com/rourowong/dsh-tavily) 基于 [moguiyu/dsh-tavily v0.3.9](https://github.com/moguiyu/dsh-tavily/tree/v0.3.9) 维护的社区分支。请使用 **`compat/dsh-0.3`**，不要直接下载 `main`。预发布版本为 `0.3.9-dsh03.1`，声明的宿主范围是 <!-- compat:lines -->`^0.3.0-rc.1`<!-- /compat:lines -->，目前只在 **DSH Web 0.3.0-rc.1** 上做过兼容性验证，无需版本豁免。旧版宿主请优先使用上游版本。
+这是 [rourowong](https://github.com/rourowong/dsh-tavily) 基于 [moguiyu/dsh-tavily v0.3.9](https://github.com/moguiyu/dsh-tavily/tree/v0.3.9) 维护的社区分支。DSH 0.3 和 0.4 都请使用默认分支 **`compat/dsh-0.3`**，不要直接下载 `main`。
+
+预发布版 `0.3.9-dsh04.1` 支持的宿主范围是 <!-- compat:lines -->`^0.3.0-rc.1`、`^0.4.0-rc.1`<!-- /compat:lines -->。已在 DSH `0.3.0-rc.1` 和 `0.4.0-rc.1` 验证，无需版本豁免。旧版宿主请优先使用上游版本。
 
 ## 安装与首次使用
 
 1. 在「插件」中**先停用其他 Tavily 版本**。各版本注册同名工具和路由，且共用凭据与设置，请勿同时启用。
-2. [发布页](https://github.com/rourowong/dsh-tavily/releases)提供安装包后，下载 `rourowong-dsh-tavily-0.3.9-dsh03.1.tgz`，解压到一个长期保留的位置。找到内含 `package.json` 和 `cordis.patch.yml` 的 **`package` 子目录**。
-3. 打开「插件 → 添加插件」，填入该子目录的绝对路径，安装并启用「**Tavily 搜索（DSH 0.3）**」。本地目录安装采用链接方式，安装后请不要移动或删除该目录。
+2. [发布页](https://github.com/rourowong/dsh-tavily/releases)提供安装包后，下载 `rourowong-dsh-tavily-0.3.9-dsh04.1.tgz`，解压到一个长期保留的位置。找到内含 `package.json` 和 `cordis.patch.yml` 的 **`package` 子目录**。
+3. 打开「插件 → 添加插件」，填入该子目录的绝对路径，安装并启用「**Tavily 搜索**」。本地目录安装采用链接方式，安装后请不要移动或删除该目录。
 4. 已配置过 Tavily 的用户通常不需要重新填密钥。首次使用时，由**宿主所有者**打开插件详情，点 **+ Add key**，输入密钥后点击对勾 **Save key**。不要把密钥发到对话框或提交到 Git。
 
 **如果没有安装包**，也可以直接使用 `compat/dsh-0.3` 分支的源码。第 3 步选择 [packages/dsh-tavily](packages/dsh-tavily) 子目录，里面已包含构建好的客户端。不选仓库根目录，也不填上游的 npm 包名。`@rourowong/dsh-tavily` 是插件标识，不是 npm 安装指令。
 
-试用示例：**“用 Tavily 搜索过去一周关于电池回收的三篇报道，每条附上来源链接。”** 这会向 Tavily 发送真实请求，可能消耗额度。
+请用**标准模式**新建会话。DSH 0.4 内置的聊天模式只提供 `web_search` 和 `web_fetch`。试用示例：**“用 Tavily 搜索过去一周关于电池回收的三篇报道，每条附上来源链接。”** 这会向 Tavily 发送真实请求，可能消耗额度。
 
 ## 六个工具怎么选
 

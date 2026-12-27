@@ -1,10 +1,11 @@
 /**
- * `@rourowong/dsh-tavily` — DSH 0.3 fork of @moguiyu/dsh-tavily 0.3.9.
+ * `@rourowong/dsh-tavily` — compatibility fork of @moguiyu/dsh-tavily 0.3.9.
  *
  * Both halves live here, so there is no cross-package contract left to skew:
  *
  * - the model tools (`tools.js`) — `tavily_search`, `tavily_extract`,
- *   `tavily_map`, `tavily_crawl`, with key rotation and failover on 401/429
+ *   `tavily_map`, `tavily_crawl`, `tavily_research`, `tavily_get_research`,
+ *   with key rotation and failover on 401/429
  *   and on Tavily's per-key 432/433 usage-limit refusals;
  * - key and usage management (`backend.js`) — `/api/tavily-usage` and
  *   `/api/tavily-manager`;

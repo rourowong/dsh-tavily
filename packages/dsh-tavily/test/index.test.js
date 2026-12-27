@@ -12,7 +12,7 @@ const names = [
   'tavily_research', 'tavily_get_research',
 ]
 
-// Use real Cordis scopes: in DSH 0.3 the host owns both registered tools
+// Use real Cordis scopes: the host owns both registered tools
 // and their prompt guidance. Only persistence and HTTP need stand-ins here.
 async function bench(t, resolveKey = () => assert.fail('attaching the plugin must not read credentials')) {
   const ctx = new Context()
@@ -71,7 +71,7 @@ test('native dispatch validates and renders all six tools offline, retrying 429 
   for (const [i, name] of names.entries()) {
     const [, args, , expected] = fixtures[i]
     const batch = await ctx.tools.execute({ signal: AbortSignal.timeout(3000), calls: [
-      { type: 'tool_call', id: `test-${i}`, name, arguments: JSON.stringify(args) },
+      { type: 'tool-call', id: `test-${i}`, name, arguments: JSON.stringify(args) },
     ] })
     const result = batch.results[0].result
     assert.equal(result.isError, false, name + ': ' + JSON.stringify(result.error))

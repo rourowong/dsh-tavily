@@ -793,7 +793,7 @@ export function installTavilyTool(ctx, options = {}) {
   async function resolvePool(operation, exec) {
     const { values: keys, source } = await collectStoredKeys(ctx.credentials)
     if (keys.length === 0) {
-      throw new Error(`tavily_${operation}: configure TAVILY_API_KEYS or TAVILY_API_KEY in Plugins → Tavily search (DSH 0.3) → + Add key`)
+      throw new Error(`tavily_${operation}: configure TAVILY_API_KEYS or TAVILY_API_KEY in Plugins → Tavily search → + Add key`)
     }
     const policy = readConcurrencyPolicy()
     const groups = policy.balanced ? keys.map((key) => accountOfKey(key, policy.accounts)) : null

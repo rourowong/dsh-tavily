@@ -1,5 +1,12 @@
 # Changes · 更新记录
 
+## 0.3.9-dsh04.1 · Prerelease / 预发布
+
+- Support DSH `0.4.0-rc.1` alongside `0.3.0-rc.1` without a version exemption. The bundle ID, credentials and settings are unchanged. Use a Standard session on DSH 0.4.
+- Tested all six tools, failover, owner checks, configuration card registration and unloading with simulated Tavily responses. No live API or billing tests.
+
+新增 DSH `0.4.0-rc.1` 支持，保留 `0.3.0-rc.1` 兼容性，无需版本豁免。插件标识、密钥和配置不变。请在 DSH 0.4 的标准模式下使用。离线测试覆盖六个工具、故障切换、权限、配置卡注册及卸载，不涉及真实请求和计费。
+
 ## 0.3.9-dsh03.1 · Prerelease / 预发布
 
 Based on [moguiyu/dsh-tavily v0.3.9](https://github.com/moguiyu/dsh-tavily/tree/v0.3.9) (`74d3958`). This is a community build for **DSH Web 0.3.0-rc.1**. Older DSH users should stay on upstream.

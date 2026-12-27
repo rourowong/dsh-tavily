@@ -1,21 +1,23 @@
-# Tavily for DeepSeek Harness 0.3
+# Tavily for DeepSeek Harness 0.3 and 0.4
 
 English · [简体中文](README.zh-CN.md) · [Changes](CHANGELOG.md) · [Upstream](https://github.com/moguiyu/dsh-tavily)
 
 Search the web, read pages and request cited research reports from a DeepSeek Harness (DSH) conversation. This plugin adds six Tavily tools **without replacing `web_search`**. It supports a single API key or a pool of keys with failover and per-account concurrency limits.
 
-**Community fork by [rourowong](https://github.com/rourowong/dsh-tavily), based on [moguiyu/dsh-tavily v0.3.9](https://github.com/moguiyu/dsh-tavily/tree/v0.3.9).** The compatibility branch is `compat/dsh-0.3`, not `main`. The prerelease is `0.3.9-dsh03.1`. It targets DSH <!-- compat:lines -->`^0.3.0-rc.1`<!-- /compat:lines -->; the version tested is **DSH Web 0.3.0-rc.1**. For older hosts, use upstream. No version exemption is needed on the tested host.
+**Community fork by [rourowong](https://github.com/rourowong/dsh-tavily), based on [moguiyu/dsh-tavily v0.3.9](https://github.com/moguiyu/dsh-tavily/tree/v0.3.9).** Use the default branch `compat/dsh-0.3` for both DSH versions, not `main`.
+
+Prerelease `0.3.9-dsh04.1` supports DSH <!-- compat:lines -->`^0.3.0-rc.1`, `^0.4.0-rc.1`<!-- /compat:lines -->. Tested with DSH `0.3.0-rc.1` and `0.4.0-rc.1` without a version exemption. For older hosts, use upstream.
 
 ## Install
 
 1. Disable any other Tavily bundle in **Plugins** first. The tools, routes, credentials and settings are shared; do not enable two editions at once.
-2. Download `rourowong-dsh-tavily-0.3.9-dsh03.1.tgz` from the [release assets](https://github.com/rourowong/dsh-tavily/releases) when available. Extract it into a stable location. Use the inner **`package` directory** containing `package.json` and `cordis.patch.yml`, not the archive's parent folder.
-3. In **Plugins → Add plugin**, enter the absolute path to that directory. Install and enable **Tavily search (DSH 0.3)**. A directory installation links to the folder, so keep it in place.
+2. Download `rourowong-dsh-tavily-0.3.9-dsh04.1.tgz` from the [release assets](https://github.com/rourowong/dsh-tavily/releases) when available. Extract it into a stable location. Use the inner **`package` directory** containing `package.json` and `cordis.patch.yml`, not the archive's parent folder.
+3. In **Plugins → Add plugin**, enter the absolute path to that directory. Install and enable **Tavily search**. A directory installation links to the folder, so keep it in place.
 4. Existing Tavily credentials are reused. If you need a key, open the plugin as the **host owner**, select **+ Add key**, paste your key and select the check mark (**Save key**). Never send your key in chat or commit it to Git.
 
 **Installing from source instead?** Check out `compat/dsh-0.3` and select the [packages/dsh-tavily](packages/dsh-tavily) directory in step 3. It includes a prebuilt client. Do not select the workspace root or use the upstream npm name. `@rourowong/dsh-tavily` is the bundle ID, not a registry installation instruction.
 
-Try asking: *“Use Tavily to find three recent articles on battery recycling. Link each source.”* This sends a real query to Tavily and may spend credits.
+Start a **Standard** session. The built-in Chat preset on DSH 0.4 only exposes `web_search` and `web_fetch`. Try asking: *“Use Tavily to find three recent articles on battery recycling. Link each source.”* This sends a real query to Tavily and may spend credits.
 
 ## Choose a tool
 
